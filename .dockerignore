@@ -1,0 +1,17 @@
+.git
+.gitignore
+target/
+.mvn/
+mvnw
+mvnw.cmd
+.idea/
+*.iml
+.vscode/
+.env
+.env.*
+docker-compose*.yml
+*.log
+scripts/
+README.md
+.DS_Store
+Thumbs.db
