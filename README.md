@@ -16,16 +16,18 @@ Long URLs are hard to share, break across messaging platforms, and provide no vi
 ## 3. Features
 
 ### Implemented
-- **Short URL Creation (`POST /api/v1/urls`):** Validates HTTP/HTTPS URLs (rejecting empty, malformed, oversized, credential-embedded, and unsafe scheme URLs like `javascript:` / `file:`), generates 6-character Base62 codes with up to 5 collision retries, and returns full short URLs built from `APP_BASE_URL`.
-- **HTTP 302 Redirection (`GET /{shortCode}`):** Checks Redis first, falls back to PostgreSQL on cache miss or Redis outage, validates active status and expiration, atomically increments `click_count`, and redirects via `302 Found`.
-- **URL Metadata Lookup (`GET /api/v1/urls/{shortCode}`):** Returns `shortCode`, `shortUrl`, `originalUrl`, `createdAt`, `expiresAt`, `clickCount`, and `active`.
-- **URL Status & Expiration Updates (`PATCH /api/v1/urls/{shortCode}`):** Activates/deactivates links or updates/clears expiration and invalidates the corresponding Redis key after transaction commit.
-- **Centralized Error Handling & OpenAPI Docs:** Consistent `ApiErrorResponse` payloads via `@RestControllerAdvice` plus Swagger UI (`/swagger-ui.html`) and Actuator probes (`/actuator/health`, `/actuator/health/liveness`).
-- **Cloud-Ready Packaging:** Multi-stage `Dockerfile` tuned for 512 MB RAM containers, Flyway schema migrations, Supabase PostgreSQL SSL support, and Upstash Redis TLS support.
+- **User Authentication & JWT Security (`/api/v1/auth/register`, `/login`, `/me`):** BCrypt password hashing, stateless HMAC-SHA256 JWT authentication, and CORS configuration.
+- **User-Specific URL Ownership (`GET/POST /api/v1/urls`, `GET/PATCH/DELETE /api/v1/urls/{shortCode}`):** Authenticated users manage their own private links with pagination, sorting, search, status/expiration updates, and deletion.
+- **Short URL Creation:** Validates HTTP/HTTPS URLs (rejecting empty, malformed, oversized, credential-embedded, and unsafe scheme URLs like `javascript:` / `file:`), generates 6-character Base62 codes with up to 5 collision retries, and returns full short URLs built from `APP_BASE_URL`.
+- **Public HTTP 302 Redirection (`GET /{shortCode}`):** Checks Redis first, falls back to PostgreSQL on cache miss or Redis outage, validates active status and expiration, atomically increments `click_count`, records `ClickEvent` rows, and redirects via `302 Found`.
+- **Click Analytics (`GET /api/v1/urls/{shortCode}/analytics`):** Owner-restricted analytics returning total clicks, created/last-clicked timestamps, and daily click counts backed by `click_events`.
+- **Redis-Backed Rate Limiting:** Protects `/api/v1/auth/register` (5/IP/hr), `/api/v1/auth/login` (10/IP/15m), and `/api/v1/urls` (30/user/hr) with HTTP `429` responses and Bucket4j in-memory fallback.
+- **React + TypeScript SaaS Frontend (`frontend/`):** Landing page, login/register, dashboard, link management table, Recharts analytics view, and settings.
+- **Centralized Error Handling & OpenAPI Docs:** Consistent `ApiErrorResponse` payloads via `@RestControllerAdvice` plus Swagger UI (`/swagger-ui/index.html`) and Actuator probes (`/actuator/health`).
+- **Cloud-Ready Packaging:** Multi-stage Dockerfiles for backend and Nginx-served frontend, Flyway migrations (`V1`–`V3`), AWS EC2 + RDS Compose stack (`docker-compose.aws.yml`), and Render/Supabase/Upstash support.
 
-### Planned / Incomplete
-- **Per-Click Time-Series Analytics:** The `click_events` table and `ClickEventRepository` exist in the schema, but redirect flows currently increment `urls.click_count` only and do not persist `ClickEvent` rows or expose analytics endpoints yet.
-- **Rate Limiting, Auth & Custom Aliases:** No API authentication, rate limiting, custom vanity aliases, or link deletion endpoints are implemented yet.
+### Planned / Remaining
+- **Custom Vanity Aliases & Refresh Tokens:** Custom user-defined short codes and refresh-token rotation are not implemented yet.
 
 ## 4. Technology Stack
 
@@ -41,15 +43,18 @@ Long URLs are hard to share, break across messaging platforms, and provide no vi
 
 ```mermaid
 flowchart LR
-    Client["Client / Browser"] -->|"POST /api/v1/urls, GET /api/v1/urls/{code}, PATCH"| ApiCtrl["UrlController"]
-    Client -->|"GET /{shortCode}"| RedirCtrl["RedirectController"]
-    ApiCtrl --> Service["UrlService"]
+    Browser["Browser / React SPA"] -->|"Port 80 (Nginx Reverse Proxy)"| Nginx["Nginx Frontend Container"]
+    Nginx -->|"/api/v1/auth/*"| AuthCtrl["AuthController"]
+    Nginx -->|"/api/v1/urls/*"| UrlCtrl["UrlController"]
+    Nginx -->|"GET /{shortCode}"| RedirCtrl["RedirectController"]
+    AuthCtrl --> Sec["JwtAuthenticationFilter & RateLimitFilter"]
+    UrlCtrl --> Sec
+    Sec --> Service["UrlService & AuthService"]
     RedirCtrl --> Service
-    Service --> Validator["UrlValidator & ShortCodeGenerator"]
-    Service -->|"1. Cache lookup / write / evict"| Cache["UrlCacheService"]
-    Cache -->|"linkforge:url:{shortCode}"| Redis[("Upstash / Redis")]
-    Service -->|"2. Fallback read & atomic click update"| Repo["UrlRepository (Spring Data JPA)"]
-    Repo --> Postgres[("Supabase / PostgreSQL")]
+    Service --> Cache["UrlCacheService & RateLimitService"]
+    Cache --> Redis[("Redis")]
+    Service --> Repo["JPA Repositories (Url, User, ClickEvent)"]
+    Repo --> Postgres[("PostgreSQL (RDS / Local)")]
 ```
 
 ## 6. Database Schema
