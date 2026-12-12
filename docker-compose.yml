@@ -49,6 +49,7 @@ services:
       REDIS_SSL: "false"
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8080}
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
+      JWT_SECRET: ${JWT_SECRET:-linkforge-local-dev-jwt-secret-key-at-least-32-chars}
     ports:
       - "8080:8080"
 

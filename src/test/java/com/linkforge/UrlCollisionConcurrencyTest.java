@@ -2,9 +2,12 @@ package com.linkforge;
 
 import com.linkforge.dto.CreateUrlRequest;
 import com.linkforge.dto.CreateUrlResponse;
+import com.linkforge.entity.User;
 import com.linkforge.repository.UrlRepository;
+import com.linkforge.repository.UserRepository;
 import com.linkforge.service.UrlService;
 import com.linkforge.util.ShortCodeGenerator;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -36,8 +39,21 @@ class UrlCollisionConcurrencyTest {
     @Autowired
     private UrlRepository urlRepository;
 
+    @Autowired
+    private UserRepository userRepository;
+
     @MockitoBean
     private ShortCodeGenerator shortCodeGenerator;
+
+    private Long userId;
+
+    @BeforeEach
+    void setUpUser() {
+        userId = userRepository.findByEmailIgnoreCase("collision@example.com")
+                .map(User::getId)
+                .orElseGet(() -> userRepository.saveAndFlush(
+                        new User("Collision", "collision@example.com", "hash")).getId());
+    }
 
     @Test
     void shouldSafelyRecoverFromSimultaneousShortCodeCollisionsUsingDatabaseUniqueConstraint() throws Exception {
@@ -64,7 +80,8 @@ class UrlCollisionConcurrencyTest {
                     readyLatch.countDown();
                     startLatch.await(5, TimeUnit.SECONDS);
                     return urlService.createShortUrl(
-                            new CreateUrlRequest("https://example.com/collide/" + index)
+                            new CreateUrlRequest("https://example.com/collide/" + index),
+                            userId
                     );
                 });
             }

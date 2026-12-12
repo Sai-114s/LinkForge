@@ -6,6 +6,7 @@ import com.linkforge.exception.ResourceNotFoundException;
 import com.linkforge.service.UrlService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -18,6 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(RedirectController.class)
+@AutoConfigureMockMvc(addFilters = false)
 class RedirectControllerTest {
 
     @Autowired
@@ -25,6 +27,12 @@ class RedirectControllerTest {
 
     @MockitoBean
     private UrlService urlService;
+
+    @MockitoBean
+    private com.linkforge.security.JwtService jwtService;
+
+    @MockitoBean
+    private com.linkforge.service.RateLimitService rateLimitService;
 
     @Test
     void shouldRedirectWithFoundStatus() throws Exception {

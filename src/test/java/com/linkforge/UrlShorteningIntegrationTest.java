@@ -32,7 +32,22 @@ class UrlShorteningIntegrationTest {
 
     @Test
     void shouldCreateRedirectAndTrackClickCountEndToEnd() throws Exception {
+        MvcResult authResult = mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Integration User",
+                                  "email": "integration-e2e@example.com",
+                                  "password": "StrongPassword123!"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String token = objectMapper.readTree(authResult.getResponse().getContentAsString())
+                .get("accessToken").asText();
+
         MvcResult createResult = mockMvc.perform(post("/api/v1/urls")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -53,11 +68,22 @@ class UrlShorteningIntegrationTest {
                 .andExpect(status().isFound())
                 .andExpect(header().string(HttpHeaders.LOCATION, "https://example.com/products/electronics"));
 
-        mockMvc.perform(get("/api/v1/urls/" + shortCode))
+        mockMvc.perform(get("/api/v1/urls/" + shortCode)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.shortCode").value(shortCode))
                 .andExpect(jsonPath("$.clickCount").value(1))
                 .andExpect(jsonPath("$.active").value(true));
+
+        mockMvc.perform(get("/api/v1/urls/" + shortCode + "/analytics")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.shortCode").value(shortCode))
+                .andExpect(jsonPath("$.originalUrl").value("https://example.com/products/electronics"))
+                .andExpect(jsonPath("$.totalClicks").value(1))
+                .andExpect(jsonPath("$.createdAt").isNotEmpty())
+                .andExpect(jsonPath("$.lastClickedAt").isNotEmpty())
+                .andExpect(jsonPath("$.dailyClicks[0].clicks").value(1));
     }
 
     @Test
@@ -68,6 +94,7 @@ class UrlShorteningIntegrationTest {
                 .andExpect(jsonPath("$.paths['/api/v1/urls'].post").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/urls/{shortCode}'].get").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/urls/{shortCode}'].patch").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/urls/{shortCode}/analytics'].get").exists())
                 .andExpect(jsonPath("$.paths['/{shortCode}'].get").exists());
 
         mockMvc.perform(get("/swagger-ui/index.html"))

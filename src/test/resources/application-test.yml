@@ -19,3 +19,7 @@ spring:
       port: 6379
       connect-timeout: 200ms
       timeout: 200ms
+
+linkforge:
+  rate-limit:
+    enabled: false

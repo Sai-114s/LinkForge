@@ -2,8 +2,11 @@ package com.linkforge;
 
 import com.linkforge.dto.CreateUrlRequest;
 import com.linkforge.dto.CreateUrlResponse;
+import com.linkforge.entity.User;
 import com.linkforge.repository.UrlRepository;
+import com.linkforge.repository.UserRepository;
 import com.linkforge.service.UrlService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -32,6 +35,19 @@ class UrlConcurrencyIntegrationTest {
     @Autowired
     private UrlRepository urlRepository;
 
+    @Autowired
+    private UserRepository userRepository;
+
+    private Long userId;
+
+    @BeforeEach
+    void setUpUser() {
+        userId = userRepository.findByEmailIgnoreCase("concurrent@example.com")
+                .map(User::getId)
+                .orElseGet(() -> userRepository.saveAndFlush(
+                        new User("Concurrent", "concurrent@example.com", "hash")).getId());
+    }
+
     @Test
     void shouldGenerateUniqueShortCodesUnderConcurrentRequests() throws Exception {
         int threads = 16;
@@ -47,7 +63,8 @@ class UrlConcurrencyIntegrationTest {
                     readyLatch.countDown();
                     startLatch.await(5, TimeUnit.SECONDS);
                     return urlService.createShortUrl(
-                            new CreateUrlRequest("https://example.com/concurrent/" + index)
+                            new CreateUrlRequest("https://example.com/concurrent/" + index),
+                            userId
                     );
                 });
             }

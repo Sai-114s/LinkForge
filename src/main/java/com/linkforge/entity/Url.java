@@ -3,10 +3,13 @@ package com.linkforge.entity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
+import jakarta.persistence.ForeignKey;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
@@ -28,7 +31,8 @@ import java.util.Objects;
         },
         indexes = {
                 @Index(name = "idx_urls_active_expires_at", columnList = "active, expires_at"),
-                @Index(name = "idx_urls_created_at", columnList = "created_at")
+                @Index(name = "idx_urls_created_at", columnList = "created_at"),
+                @Index(name = "idx_urls_user_id_created_at", columnList = "user_id, created_at")
         }
 )
 public class Url {
@@ -54,6 +58,13 @@ public class Url {
 
     @Column(name = "active", nullable = false)
     private Boolean active = Boolean.TRUE;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(
+            name = "user_id",
+            foreignKey = @ForeignKey(name = "fk_urls_user")
+    )
+    private User user;
 
     @OneToMany(mappedBy = "url", fetch = FetchType.LAZY)
     private List<ClickEvent> clickEvents = new ArrayList<>();
@@ -137,6 +148,14 @@ public class Url {
 
     public List<ClickEvent> getClickEvents() {
         return clickEvents;
+    }
+
+    public User getUser() {
+        return user;
+    }
+
+    public void setUser(User user) {
+        this.user = user;
     }
 
     @Override
