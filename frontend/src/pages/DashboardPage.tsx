@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { BarChart3, Copy, ExternalLink, Flame, Link2, MousePointerClick } from 'lucide-react';
 import { urlService } from '../services/urlService';
 import type { UrlDetailsResponse } from '../types/api';
-import { extractErrorMessage, formatDateTime } from '../utils/format';
+import { copyToClipboard, extractErrorMessage, formatDateTime } from '../utils/format';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import { Button } from '../components/Button';
@@ -65,7 +65,7 @@ export function DashboardPage() {
   };
 
   const copyUrl = async (shortUrl: string) => {
-    await navigator.clipboard.writeText(shortUrl);
+    await copyToClipboard(shortUrl);
     showToast('Short URL copied to clipboard', 'success');
   };
 

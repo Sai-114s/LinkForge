@@ -12,7 +12,7 @@ import {
 } from 'recharts';
 import { urlService } from '../services/urlService';
 import type { UrlAnalyticsResponse } from '../types/api';
-import { extractErrorMessage, formatDateTime } from '../utils/format';
+import { copyToClipboard, extractErrorMessage, formatDateTime } from '../utils/format';
 import { useToast } from '../hooks/useToast';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
@@ -54,7 +54,7 @@ export function AnalyticsPage() {
     if (!analytics) {
       return;
     }
-    await navigator.clipboard.writeText(analytics.shortUrl);
+    await copyToClipboard(analytics.shortUrl);
     showToast('Short URL copied to clipboard', 'success');
   };
 

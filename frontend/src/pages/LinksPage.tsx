@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { BarChart3, Copy, ExternalLink, Pencil, Search, Trash2, X } from 'lucide-react';
 import { urlService } from '../services/urlService';
 import type { UrlDetailsResponse } from '../types/api';
-import { extractErrorMessage, formatDateTime } from '../utils/format';
+import { copyToClipboard, extractErrorMessage, formatDateTime } from '../utils/format';
 import { useToast } from '../hooks/useToast';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
@@ -100,7 +100,7 @@ export function LinksPage() {
   };
 
   const copyUrl = async (shortUrl: string) => {
-    await navigator.clipboard.writeText(shortUrl);
+    await copyToClipboard(shortUrl);
     showToast('Copied to clipboard', 'success');
   };
 
