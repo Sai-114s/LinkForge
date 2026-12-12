@@ -168,6 +168,18 @@ docker run -p 8080:8080 \
 4. **Configure Environment Variables:** Set `SPRING_PROFILES_ACTIVE=prod`, `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `REDIS_SSL=true`, and `APP_BASE_URL=https://<your-service>.onrender.com`.
 5. **Deploy & Verify:** Trigger deploy, confirm Flyway runs `V1__init_schema.sql` in logs, and verify `/actuator/health`, `POST /api/v1/urls`, and `GET /{shortCode}`.
 
+### AWS Free Tier Deployment (EC2 + RDS)
+
+LinkForge also includes `docker-compose.aws.yml`, `frontend/Dockerfile`, `frontend/nginx.conf`, and `.env.aws.example` for single-command deployment on an AWS Free Tier EC2 instance (`t3.micro` / `t2.micro`) with Amazon RDS PostgreSQL (`db.t4g.micro`):
+
+1. **Amazon RDS (PostgreSQL):** Create a Free Tier PostgreSQL instance (`db.t4g.micro`), note the endpoint, and use **Actions → Set up EC2 connection** to allow port `5432` from your EC2 instance.
+2. **Amazon EC2 (Ubuntu 24.04, `t3.micro`):** Open ports `22` (SSH), `80` (HTTP), and `443` (HTTPS), install `docker.io` and `docker-compose-v2`, and clone this repository.
+3. **Configure & Start:** Copy `.env.aws.example` to `.env.aws`, set `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `APP_BASE_URL`, `CORS_ALLOWED_ORIGINS`, and `JWT_SECRET`, then run:
+   ```bash
+   docker compose --env-file .env.aws -f docker-compose.aws.yml up -d --build
+   ```
+4. **Architecture:** Nginx (`linkforge-frontend`) serves the React SPA on port `80` and reverse-proxies `/api/`, `/actuator/`, `/swagger-ui/`, `/v3/api-docs`, and `/{shortCode}` redirects to `linkforge-app:8080`, backed by `linkforge-redis` and Amazon RDS.
+
 ## 12. Environment Variables
 
 | Variable | Description | Default (`dev`) | Required (`prod`) |
